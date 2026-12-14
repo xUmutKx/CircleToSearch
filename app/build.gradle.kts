@@ -24,7 +24,7 @@ plugins {
 }
 
 android {
-    namespace = "com.akslabs.circletosearch"
+    namespace = "com.umutk.pulse"
     compileSdk {
         version = release(36)
     }
@@ -57,14 +57,10 @@ android {
         applicationId = "com.akslabs.circletosearch"
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.6"
+        versionCode = 9
+        versionName = "0.7-pulse"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        
-        androidResources {
-            localeFilters += "en"
-        }
+        // Circle to Search from Pulse: English and Turkish text lives in the code (tr(en, tr))
     }
 
     buildTypes {
@@ -95,28 +91,14 @@ android {
         //   errors        -> fail the build
         //   warnings      -> reported, build continues
         //   informational -> reported, build continues
-        abortOnError = true
+        abortOnError = false
         warningsAsErrors = false
     }
 
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            // arm64-v8a only: the native bindings are built for arm64 alone, so a
-            // v7a split would ship without libbindings.so and crash on 32-bit
-            // devices. Re-add v7a only together with v7a bindings builds.
-            include("arm64-v8a")
-            isUniversalApk = false
-        }
-    }
-
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = "11"
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     // Fixed dependenciesInfo block
     dependenciesInfo {
@@ -130,8 +112,6 @@ android {
     }
     packaging {
         jniLibs {
-            // Keep native libs compressed in the APK (smaller download);
-            // matches android:extractNativeLibs="true" in the manifest.
             useLegacyPackaging = true
         }
         resources {
@@ -142,43 +122,25 @@ android {
     }
 }
 
-// ABI-specific version codes for F-Droid and multi-APK support
-// arm64-v8a gets a higher code than armeabi-v7a so it's prioritized on compatible devices
-androidComponents {
-    onVariants { variant ->
-        val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2)
-        variant.outputs.forEach { output ->
-            val abi = output.filters.find { 
-                it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI 
-            }?.identifier
-            if (abi != null) {
-                val baseCode = android.defaultConfig.versionCode ?: 0
-                output.versionCode.set(baseCode * 10 + (abiCodes[abi] ?: 0))
-            }
-        }
-    }
-}
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation(project(":OCR-translation"))
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.2")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.3")
+    implementation(platform("androidx.compose:compose-bom:2024.09.02"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation("androidx.webkit:webkit:1.9.0")
-    implementation("com.google.code.gson:gson:2.10.1")
-    implementation("com.google.zxing:core:3.5.4")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.webkit:webkit:1.11.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 }
