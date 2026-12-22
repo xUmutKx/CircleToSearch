@@ -19,6 +19,7 @@
 
 package com.akslabs.circletosearch
 
+import com.akslabs.circletosearch.utils.SecureShot
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.Context
@@ -1196,24 +1197,9 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                                 return
                             }
                             
-                            // Store in Repository (In-Memory)
-                            BitmapRepository.setScreenshot(copy)
-
-                            // Pre-scan: start the instant OCR NOW, in parallel
-                            // with the overlay launch — the overlay adopts it
-                            // through InstantOcrStore when it composes.
-                            val ocrScanState = InstantOcrStore.beginScan(copy)
-                            instantScanJob?.cancel()
-                            instantScanJob = instantOcrScope.launch {
-                                val output = InstantOcrScanner.scan(
-                                    applicationContext,
-                                    copy,
-                                ) { ocrScanState.regions = it }
-                                ocrScanState.words = output?.words
-                                ocrScanState.done = true
-                            }
-                            // Launch Overlay Immediately
-                            launchOverlay(searchModeOverride)
+                            // a protected window gave a black picture: take the screen with root when there is root
+                            if (SecureShot.looksBlank(copy)) rootCapture(searchModeOverride, copy)
+                            else openWithShot(copy, searchModeOverride)
                             
                         } catch (e: Exception) {
                             e.printStackTrace()
@@ -1222,10 +1208,40 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
                     override fun onFailure(errorCode: Int) {
                         android.util.Log.e("CircleToSearch", "Screenshot failed with error code: $errorCode")
+                        rootCapture(searchModeOverride, null)
                     }
                 }
             )
         }
+    }
+
+    /** Root's screencap; without root (or when it is blank too) [fallback] is used, and nothing opens when there is none. */
+    private fun rootCapture(searchModeOverride: Boolean?, fallback: Bitmap?) {
+        Thread {
+            val shot = SecureShot.viaRoot() ?: fallback ?: return@Thread
+            android.os.Handler(android.os.Looper.getMainLooper()).post { openWithShot(shot, searchModeOverride) }
+        }.start()
+    }
+
+    private fun openWithShot(copy: Bitmap, searchModeOverride: Boolean?) {
+        // Store in Repository (In-Memory)
+        BitmapRepository.setScreenshot(copy)
+
+        // Pre-scan: start the instant OCR NOW, in parallel
+        // with the overlay launch — the overlay adopts it
+        // through InstantOcrStore when it composes.
+        val ocrScanState = InstantOcrStore.beginScan(copy)
+        instantScanJob?.cancel()
+        instantScanJob = instantOcrScope.launch {
+            val output = InstantOcrScanner.scan(
+                applicationContext,
+                copy,
+            ) { ocrScanState.regions = it }
+            ocrScanState.words = output?.words
+            ocrScanState.done = true
+        }
+        // Launch Overlay Immediately
+        launchOverlay(searchModeOverride)
     }
 
     fun launchOverlay(searchModeOverride: Boolean? = null) {
